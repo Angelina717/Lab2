@@ -26,6 +26,7 @@ typedef struct Entity {
     int        stun_chance;    /* % оглушить при ударе */
     int        bleed_chance;   /* % наложить кровотечение */
     int        is_alive;
+    int        is_engaged; /* флаг, что бой уже начался */
 } Entity;
 
 /* Массив сущностей этажа с метаданными */
