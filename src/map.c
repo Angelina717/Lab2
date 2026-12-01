@@ -221,12 +221,14 @@ void adventure_mode(Player* p, int* day, int* hour)
     const char* end_reason = "выход по Q";
 
     while (running) {
+         /*  Render */
         entities_print_overlay(ea, m, hx, hy, (m->floor_num > 1));
         print_hud(p, m->floor_num, *day, *hour);
         player_print_status_line(p);
         printf("Последнее событие: %s\n", last_event);
         printf("Ваш ход: ");
 
+         /*  Input  */
         char cmd[8];
         if (fgets(cmd, sizeof(cmd), stdin) == NULL) { clear_input(); continue; }
         size_t len = strlen(cmd);
@@ -247,94 +249,100 @@ void adventure_mode(Player* p, int* day, int* hour)
         default: continue;
         }
 
+         /*  Update  */
         int nx = hx + dx, ny = hy + dy;
         if (nx < 0 || nx >= m->w || ny < 0 || ny >= m->h || m->cells[ny][nx] == CH_WALL) {
             snprintf(last_event, sizeof(last_event), "Там стена или край карты.");
             continue;
         }
 
-        Entity* e = entity_at(ea, nx, ny);
-        if (e) {
-            entity_interact(ea, p, m, nx, ny, last_event, sizeof(last_event));
+            Entity* e = entity_at(ea, nx, ny);
+    if (e) {
+        /* Взаимодействие (без шага) */
+        entity_interact(ea, p, m, nx, ny, last_event, sizeof(last_event));
 
-            /* МГНОВЕННАЯ ПРОВЕРКА СМЕРТИ В БОЮ */
-            if (p->hp <= 0) {
-                printf("\n>>> Герой падает без сил! <<<\n");
-                end_reason = "смерть в бою";
-                emergency_evacuate(p);
-                running = 0;
-                break;
-            }
-        }
-        else {
-            hx = nx; hy = ny;
-            p->x = hx; p->y = hy;
-
-            int used = 1;
-            player_apply_status_step(p, &used);
-            p->stamina -= used;
-            if (p->stamina < 0) p->stamina = 0;
-            player_try_inflict_status(p);
-
-            snprintf(last_event, sizeof(last_event), "Вы сделали шаг.");
-
-            /* Проверка смерти от эффектов (яд/кровотечение) */
-            if (p->hp <= 0) {
-                printf("\n>>> Герой падает без сил! <<<\n");
-                end_reason = "смерть от эффектов";
-                emergency_evacuate(p);
-                running = 0;
-                break;
-            }
-        }
-
-        if (p->stamina <= 0) {
+        /* Если герой погиб — выходим */
+        if (p->hp <= 0) {
             printf("\n>>> Герой падает без сил! <<<\n");
-            end_reason = "обморок (нет выносливости)";
+            end_reason = "смерть в бою";
+            emergency_evacuate(p);
+            running = 0;
+            break;
+        }
+    }
+    else {
+        /* Обычный шаг */
+        hx = nx; hy = ny;
+        p->x = hx; p->y = hy;
+
+        int used = 1;
+        player_apply_status_step(p, &used);
+        p->stamina -= used;
+        if (p->stamina < 0) p->stamina = 0;
+        player_try_inflict_status(p);
+
+        snprintf(last_event, sizeof(last_event), "Вы сделали шаг.");
+
+        /* Проверка смерти от эффектов (яд/кровотечение) */
+        if (p->hp <= 0) {
+            printf("\n>>> Герой падает без сил! <<<\n");
+            end_reason = "смерть от эффектов";
+            emergency_evacuate(p);
+            running = 0;
+            break;
+        }
+    }
+
+    /* Проверка выносливости */
+    if (p->stamina <= 0) {
+        printf("\n>>> Герой падает без сил! <<<\n");
+        end_reason = "обморок (нет выносливости)";
+        emergency_evacuate(p);
+        running = 0;
+        break;
+    }
+
+    /* Проверка на спуск по лестнице */
+    if (m->cells[hy][hx] == CH_STAIR_DOWN) {
+        if (p->stamina < STAIR_STAMINA_COST) {
+            printf("Не хватает выносливости на спуск.\n");
+            continue;
+        }
+        p->stamina -= STAIR_STAMINA_COST;
+        *hour += 1;
+        if (*hour >= 24) { *hour = 0; *day += 1; }
+
+        int new_floor = m->floor_num + 1;
+        p->gold += FLOOR_GOLD_BASE * new_floor;
+
+        if (*hour == 2) {
+            printf(">>> 02:00 ночи — герой засыпает на ходу! <<<\n");
+            end_reason = "сон в 02:00";
             emergency_evacuate(p);
             running = 0;
             break;
         }
 
-        if (m->cells[hy][hx] == CH_STAIR_DOWN) {
-            if (p->stamina < STAIR_STAMINA_COST) {
-                printf("Не хватает выносливости на спуск.\n");
-                continue;
-            }
-            p->stamina -= STAIR_STAMINA_COST;
-            *hour += 1;
-            if (*hour >= 24) { *hour = 0; *day += 1; }
+        map_destroy(&m);
+        entities_destroy(&ea);
 
-            int new_floor = m->floor_num + 1;
-            p->gold += FLOOR_GOLD_BASE * new_floor;
+        m = map_create(new_floor);
+        if (!m || !map_generate(m)) { if (m) map_destroy(&m); break; }
+        if (!map_find_spawn(m, &hx, &hy)) { map_destroy(&m); break; }
+        map_place_stair_up(m, hx, hy);
+        map_place_stair_down(m, hx, hy);
+        p->x = hx; p->y = hy;
 
-            if (*hour == 2) {
-                printf(">>> 02:00 ночи — герой засыпает на ходу! <<<\n");
-                end_reason = "сон в 02:00";
-                emergency_evacuate(p);
-                running = 0;
-                break;
-            }
-
-            map_destroy(&m);
-            entities_destroy(&ea);
-
-            m = map_create(new_floor);
-            if (!m || !map_generate(m)) { if (m) map_destroy(&m); break; }
-            if (!map_find_spawn(m, &hx, &hy)) { map_destroy(&m); break; }
-            map_place_stair_up(m, hx, hy);
-            map_place_stair_down(m, hx, hy);
-            p->x = hx; p->y = hy;
-
-            int new_placed = 0;
-            ea = entities_generate(m, hx, hy, new_floor, &new_placed);
-            if (!ea) { map_destroy(&m); break; }
-            snprintf(last_event, sizeof(last_event), "Вы на этаже %d. Сущностей: %d.", new_floor, new_placed);
-        }
+        int new_placed = 0;
+        ea = entities_generate(m, hx, hy, new_floor, &new_placed);
+        if (!ea) { map_destroy(&m); break; }
+        snprintf(last_event, sizeof(last_event), "Вы на этаже %d. Сущностей: %d.", new_floor, new_placed);
     }
-
+} 
+    
      /*  Дневник похода */
     write_adventure_diary(p, *day, m ? m->floor_num : 0, ea, end_reason);
+    
     /* Освобождение памяти */
     if (ea) entities_destroy(&ea);
     if (m)  map_destroy(&m);
