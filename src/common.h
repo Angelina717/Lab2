@@ -137,11 +137,16 @@ typedef struct Player {
     int  stamina;
     int  max_stamina;
     int  gold;
-    int  attack;        /* NEW */
-    int  defense;       /* NEW */
+    int  attack;        
+    int  defense;       
     int  x, y;                       /* координаты на карте */
     int  inventory[INVENTORY_SIZE];  /* ID предметов */
     Buff buff;                       /* активный статус */
+    int  stunned;
+    
+    int  day;
+    int  hour;
+    Stats stats; /* Вложенная статистика */
 } Player;
 
 /* Структура карты */
@@ -149,6 +154,13 @@ typedef struct Map {
     char** cells;   /* cells[y][x] — символ клетки */
     int    w;       /* ширина (столбцы, x) */
     int    h;       /* высота (строки, y) */
+    int    floor_num;
+} Map;
+
+#endif /* COMMON_H */
+
+
+
     int    floor_num;
 } Map;
 
