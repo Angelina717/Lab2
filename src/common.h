@@ -1,6 +1,9 @@
 #ifndef COMMON_H
 #define COMMON_H
 
+#include <stddef.h>
+#include <time.h>
+
 /*  Константы  */
 #define INVENTORY_SIZE   10
 #define MAX_ITEMS        10
@@ -26,12 +29,11 @@
 #define INPUT_FILE   "input.txt"
 #define OUTPUT_FILE  "output.txt"
 #define DIARY_FILE   "diary.txt"
+#define SAVE_FILE    "save.txt"
 
 /* Карта и приключение */
 #define MAP_MIN_SIZE         5
 #define MAP_MAX_SIZE         30
-#define OBSTACLE_PERCENT_MIN 15
-#define OBSTACLE_PERCENT_MAX 30
 #define FOG_RADIUS           4 /* радиус видимости вокруг героя */
 
 /* Символы карты */
@@ -46,41 +48,33 @@
 #define CH_HEAL       '+'
 #define CH_MONSTER    'M'
 
-/*  стартовые характеристики, экономика, статусы*/
+/* Статы и экономика */
 #define PLAYER_START_HP        100
 #define PLAYER_START_STAMINA   50
 #define PLAYER_START_GOLD      50
-#define FLOOR_GOLD_BASE        10    /* Награда = FLOOR_GOLD_BASE * номер_этажа */
-#define STAIR_STAMINA_COST     5     /* Спуск на этаж тратит выносливость  */
-#define EMERGENCY_GOLD_LOSS_DIV 2    /* Эвакуация забирает половину золота */
-
-/* Вариант 3 — статусы и травмы */
-#define STATUS_MAX_DURATION      10   /* длительность эффекта в шагах */
-#define STATUS_INFLICT_CHANCE    5    /* 5% шанс получить эффект на шаге */
-#define STATUS_POISON_HP_DMG     2    /* Отравление: -2 HP/шаг */
-#define STATUS_SPRAIN_MULT       2    /* Растяжение: x2 расход выносливости */
-#define STATUS_BUFF_FREE_COST    0    /* Бодрость: шаг бесплатный */
-
-/*  НОВОЕ (ЛР6)  */
+#define FLOOR_GOLD_BASE        10 /* Награда = FLOOR_GOLD_BASE * номер_этажа */
+#define STAIR_STAMINA_COST     5 /* Спуск на этаж тратит выносливость  */
+#define EMERGENCY_GOLD_LOSS_DIV 2  /* Эвакуация забирает половину золота */
 #define PLAYER_START_ATTACK    5
 #define PLAYER_START_DEFENSE   2
-
-#define INTERACT_STAMINA_COST  2    /* активное действие на клетку с сущностью */
+#define INTERACT_STAMINA_COST  2 /* активное действие на клетку с сущностью */
 #define ENTITY_LEVEL_MULT      1.25 /* множитель роста характеристик с этажом */
-#define ENTITY_DENSITY_PERCENT 12   /* % от площади карты под сущности */
+#define ENTITY_DENSITY_PERCENT 12  /* % от площади карты под сущности */
 #define HEAL_HP_RESTORE        25
 #define HEAL_STAMINA_RESTORE   10
-#define MONSTER_GOLD_BASE      8
-#define MONSTER_DROP_CHANCE    40   /* % шанс выпадения трофея */
+#define MONSTER_GOLD_BASE      8 /* Награда = FLOOR_GOLD_BASE * номер_этажа */
+#define MONSTER_DROP_CHANCE    40
 #define MIN_DAMAGE             1
 
-/* Вариант 7: Кровопускание и Оглушение */
-#define STATUS_BLEED       5    /* новый тип статуса */
-#define STATUS_STUN        6
-#define BLEED_DURATION     3    /* 3 шага по карте */
-#define BLEED_PERCENT      20   /* 20% от базового урона атакующего за шаг */
-#define STUN_CHANCE        20   /* % шанс оглушить цель */
-#define BLEED_CHANCE       25   /* % шанс наложить кровотечение */
+/* ЛР5/6 статусы */
+#define STATUS_MAX_DURATION      10 /* длительность эффекта в шагах */
+#define STATUS_INFLICT_CHANCE    5  /* 5% шанс получить эффект на шаге */
+#define STATUS_POISON_HP_DMG     2  /* Отравление: -2 HP/шаг */
+#define STATUS_SPRAIN_MULT       2 /* Растяжение: x2 расход выносливости */
+#define STATUS_BUFF_FREE_COST    0  /* Бодрость: шаг бесплатный */
+#define BLEED_DURATION     3 /* новый тип статуса */
+#define BLEED_PERCENT      20  /* 20% от базового урона атакующего за шаг */
+#define BLEED_CHANCE       25 /* % шанс наложить кровотечение */
 #define MONSTER_BASE_STUN  15
 #define MONSTER_BASE_BLEED 20
 
@@ -99,18 +93,11 @@ typedef enum MenuAction {
     MENU_FIND_ITEM,
     MENU_DIARY,
     MENU_CRAFT,
-    MENU_ADVENTURE
+    MENU_ADVENTURE,
+    MENU_SAVE,
+    MENU_LOAD,
+    MENU_STATS
 } MenuAction;
-
-typedef enum CellType {
-    CELL_WALL = 0,
-    CELL_FLOOR,
-    CELL_TREE,
-    CELL_ROCK,
-    CELL_STAIR_UP,
-    CELL_STAIR_DOWN,
-    CELL_UNKNOWN
-} CellType;
 
 typedef enum StatusEffect {
     STATUS_NONE = 0,
@@ -121,6 +108,18 @@ typedef enum StatusEffect {
     STATUS_BLEEDING,   /* вариант 7 */
     STATUS_STUNNED     /* вариант 7 */
 } StatusEffect;
+
+/* Структура статистики (ЛР7) */
+typedef struct Stats {
+    int total_steps;
+    int resources_gathered;
+    int monsters_killed;
+    int max_floor_reached;
+    int max_damage_dealt;
+    int max_damage_taken;
+    double min_floor_time;
+    double total_play_time;
+} Stats;
 
 /*  Структуры  */
 /* Активный эффект (вариант 3) */
