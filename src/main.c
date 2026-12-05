@@ -50,6 +50,20 @@ static void print_menu(const Player* p, int day, int hour)
     printf("Выберите пункт: ");
 }
 
+static void print_stats(const Player* p)
+{
+    if (!p) { printf("Нет персонажа.\n"); return; }
+    printf("\n--- СТАТИСТИКА: %s ---\n", p->name);
+    printf("Шагов сделано:          %d\n", p->stats.total_steps);
+    printf("Ресурсов добыто:        %d\n", p->stats.resources_gathered);
+    printf("Монстров убито:         %d\n", p->stats.monsters_killed);
+    printf("Макс. этаж:             %d\n", p->stats.max_floor_reached);
+    printf("Макс. нанесенный урон:  %d\n", p->stats.max_damage_dealt);
+    printf("Макс. полученный урон:  %d\n", p->stats.max_damage_taken);
+    printf("Рекорд скорости этажа:  %.2f сек\n", p->stats.min_floor_time);
+    printf("Всего в игре:           %.2f сек\n", p->stats.total_play_time);
+    printf("--------------------------\n");
+}
 static int require_player(const Player* p)
 {
     if (!p) { printf("[!] Сначала создайте персонажа.\n"); return 0; }
