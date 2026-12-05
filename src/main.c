@@ -93,16 +93,37 @@ int main(int argc, char* argv[])
              printf("Автозагрузка профиля из %s прошла успешно.\n", argv[1]);
          }
      }
+     
     while (choice != MENU_EXIT) {
-        print_menu(player, day, hour);
+        print_menu(player);
 
-        if (scanf("%d", &choice) != 1) {
+        /* Считываем строку, чтобы можно было вводить и цифры, и буквы */
+        char input[16];
+        if (scanf("%15s", input) != 1) {
             clear_input();
-            printf("Ошибка ввода! Введите число.\n");
-            choice = -1;
             continue;
         }
         clear_input();
+
+        /* Если введена буква, преобразуем её в нужный код меню */
+        char c = toupper(input[0]);
+        if (c == 'S') {
+            choice = MENU_SAVE;
+        }
+        else if (c == 'L') {
+            choice = MENU_LOAD;
+        }
+        else if (c == 'P') {
+            choice = MENU_STATS;
+        }
+        else {
+            /* Иначе пытаемся преобразовать в число */
+            if (sscanf(input, "%d", &choice) != 1) {
+                printf("Ошибка ввода! Введите число или букву.\n");
+                choice = -1;
+                continue;
+            }
+        }
 
         switch (choice) {
         case MENU_EXIT:
@@ -117,66 +138,72 @@ int main(int argc, char* argv[])
                 player_destroy(&player);
             }
             player = player_create();
-            day = 1; hour = 8;
             break;
 
         case MENU_SHOW_CARD:
-            if (!require_player(player)) break;
-            player_print_card(player, day, hour);
+            if (require_player(player)) player_print_card(player, player->day, player->hour);
             break;
 
         case MENU_CLOCK:
-            player_show_clock(day, hour);
+            if (require_player(player)) player_show_clock(player->day, player->hour);
             break;
 
         case MENU_PASS_TIME:
-            if (!require_player(player)) break;
-            player_pass_time(player, &day, &hour);
+            if (require_player(player)) player_pass_time(player, &player->day, &player->hour);
             break;
 
         case MENU_REST:
-            if (!require_player(player)) break;
-            player_rest(player, &day, &hour);
+            if (require_player(player)) player_rest(player, &player->day, &player->hour);
             break;
 
         case MENU_INVENTORY:
-            if (!require_player(player)) break;
-            player_print_inventory(player);
+            if (require_player(player)) player_print_inventory(player);
             break;
 
         case MENU_PUT_ITEM:
-            if (!require_player(player)) break;
-            player_put_item(player);
+            if (require_player(player)) player_put_item(player);
             break;
 
         case MENU_DROP_ITEM:
-            if (!require_player(player)) break;
-            player_drop_item(player);
+            if (require_player(player)) player_drop_item(player);
             break;
 
         case MENU_CLEAR_TRASH:
-            if (!require_player(player)) break;
-            player_clear_trash(player);
+            if (require_player(player)) player_clear_trash(player);
             break;
 
         case MENU_FIND_ITEM:
-            if (!require_player(player)) break;
-            player_find_item(player);
+            if (require_player(player)) player_find_item(player);
             break;
 
         case MENU_DIARY:
-            if (!require_player(player)) break;
-            player_write_diary(player, day, hour);
+            if (require_player(player)) player_write_diary(player, player->day, player->hour);
             break;
 
         case MENU_CRAFT:
-            if (!require_player(player)) break;
-            player_check_craft(player, day, hour);
+            if (require_player(player)) player_check_craft(player, player->day, player->hour);
             break;
 
         case MENU_ADVENTURE:
-            if (!require_player(player)) break;
-            adventure_mode(player, &day, &hour);
+            if (require_player(player)) adventure_mode(player, &player->day, &player->hour);
+            break;
+
+        case MENU_SAVE:
+            if (require_player(player)) save_player(player, SAVE_FILE);
+            break;
+
+        case MENU_LOAD:
+            if (!player) player = player_create();
+            if (load_player(player, SAVE_FILE)) {
+                /* успешно */
+            }
+            else {
+                player_destroy(&player);
+            }
+            break;
+
+        case MENU_STATS:
+            if (require_player(player)) print_stats(player);
             break;
 
         default:
@@ -185,6 +212,12 @@ int main(int argc, char* argv[])
         }
     }
 
-    if (player) player_destroy(&player);
+    if (player) {
+        print_stats(player);
+        player_destroy(&player);
+    }
     return 0;
 }
+
+
+        
