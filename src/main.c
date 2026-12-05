@@ -4,25 +4,29 @@
 #include <stdlib.h>
 #include <time.h>
 #include <locale.h>
+#include <string.h>
+#include <ctype.h> /* Для toupper() */
 
 #include "common.h"
 #include "player.h"
 #include "map.h"          
 #include "utils.h"
+#include "save.h"
 
 /*  Меню  */
 static void print_menu(const Player* p, int day, int hour)
 {
-    printf("\n===== Весёлый фермер (ЛР5, вариант 3) =====\n");
-    if (p)
-        printf("Фермер: %s | HP %d/%d | Атака %d | Защита %d | Золото %d\n",
-            p->name, p->hp, p->max_hp, p->stamina, p->max_stamina,
-            p->attack, p->defense, p->gold);
-    else
-        printf("Фермер: не создан\n");
-    printf("Время: День %d, %02d:00\n", day, hour);
+     printf("\n===== Весёлый фермер (ЛР7, вариант 4) =====\n");
+     if (p) {
+         printf("Фермер: %s | HP %d/%d | Атака: %d | Защита: %d | Золото: %d\n",
+             p->name, p->hp, p->max_hp, p->attack, p->defense, p->gold);
+         printf("Время: День %d, %02d:00\n", p->day, p->hour);
+     }
+     else {
+         printf("Фермер: не создан\n");
+     }
     printf("--------------------------\n");
-    printf("[%d]  Создать / пересоздать персонажа\n", MENU_CREATE_PLAYER);
+    printf("[%d]  Создать персонажа\n", MENU_CREATE_PLAYER);
     printf("[%d]  Карточка персонажа\n", MENU_SHOW_CARD);
     printf("[%d]  Посмотреть на часы\n", MENU_CLOCK);
     printf("[%d]  Пропустить время (Ждать)\n", MENU_PASS_TIME);
@@ -35,6 +39,13 @@ static void print_menu(const Player* p, int day, int hour)
     printf("[%d] Записать дневник\n", MENU_DIARY);
     printf("[%d] Проверить рецепты крафта\n", MENU_CRAFT);
     printf("[%d] Отправиться в приключение\n", MENU_ADVENTURE);
+    printf("--------------------------\n");
+
+    /* Меняем цифры на буквы для этих трех пунктов */
+    printf("[S]  Сохранить персонажа\n");
+    printf("[L]  Загрузить персонажа\n");
+    printf("[P]  Показать статистику\n");
+
     printf("[%d]  Выход\n", MENU_EXIT);
     printf("Выберите пункт: ");
 }
