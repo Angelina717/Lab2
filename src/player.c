@@ -15,6 +15,8 @@ Player* player_create(void)
         printf("[!] Не удалось выделить память под игрока!\n");
         return NULL;
     }
+    
+    /* Зануляем всю структуру (это обнулит и Stats, и Buff, и инвентарь) */
     memset(p, 0, sizeof(Player));
 
     char buf[MAX_FARMER_NAME];
@@ -24,17 +26,25 @@ Player* player_create(void)
     else
         strncpy(p->name, buf, MAX_FARMER_NAME - 1);
 
+    /* Базовые характеристики */
     p->max_hp = PLAYER_START_HP;
     p->hp = PLAYER_START_HP;
     p->max_stamina = PLAYER_START_STAMINA;
     p->stamina = PLAYER_START_STAMINA;
     p->gold = PLAYER_START_GOLD;
-    p->x = p->y = 0;
+
+    /* Боевые параметры (ЛР6) */
     p->attack = PLAYER_START_ATTACK;
     p->defense = PLAYER_START_DEFENSE;
-    p->buff.power = 0;
-    p->stunned = 0;
+   
+    /* Координаты */
+    p->x = p->y = 0;
 
+    /* Игровое время (ЛР7) */
+    p->day = 1;
+    p->hour = 8;
+
+    /* Стартовый инвентарь */
     int start_items[INVENTORY_SIZE] = {
         ITEM_EMPTY, ITEM_WOOD, ITEM_STONE, ITEM_SEEDS,
         ITEM_IRON,  ITEM_GOLD, ITEM_APPLE, ITEM_POTION,
@@ -42,9 +52,26 @@ Player* player_create(void)
     };
     memcpy(p->inventory, start_items, sizeof(start_items));
 
+   /* Статусы и оглушение */
     p->buff.type = STATUS_NONE;
     p->buff.turns = 0;
+    p->buff.power = 0;
+    p->stunned = 0;
 
+    /*Статистика (ЛР7).
+     * Хотя memset уже обнулил структуру, для наглядности
+     * задаем рекорд скорости как очень большое число,
+     * чтобы первое прохождение этажа гарантированно его побило.
+     */
+    p->stats.total_steps = 0;
+    p->stats.resources_gathered = 0;
+    p->stats.monsters_killed = 0;
+    p->stats.max_floor_reached = 1;
+    p->stats.max_damage_dealt = 0;
+    p->stats.max_damage_taken = 0;
+    p->stats.min_floor_time = 999999.0; /* Изначально рекорд не установлен */
+    p->stats.total_play_time = 0.0;    
+    
     printf("Привет, %s! Персонаж создан по адресу %p.\n", p->name, (void*)p);
     return p;
 }
