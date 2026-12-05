@@ -64,14 +64,14 @@ static void print_stats(const Player* p)
     printf("Всего в игре:           %.2f сек\n", p->stats.total_play_time);
     printf("--------------------------\n");
 }
+
 static int require_player(const Player* p)
 {
     if (!p) { printf("[!] Сначала создайте персонажа.\n"); return 0; }
     return 1;
 }
 
-/* Точка входа */
-int main(void)
+int main(int argc, char* argv[])
 {
     setlocale(LC_ALL, "Russian");
     SetConsoleCP(1251);
@@ -81,9 +81,18 @@ int main(void)
     load_items_from_file();
 
     Player* player = NULL;
-    int day = 1, hour = 8;
     int choice = -1;
 
+     /* ЛР7: Обработка аргументов командной строки */
+     if (argc > 1) {
+         player = player_create();
+         if (!load_player(player, argv[1])) {
+             player_destroy(&player);
+         }
+         else {
+             printf("Автозагрузка профиля из %s прошла успешно.\n", argv[1]);
+         }
+     }
     while (choice != MENU_EXIT) {
         print_menu(player, day, hour);
 
