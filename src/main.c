@@ -90,6 +90,9 @@ int main(int argc, char* argv[])
     Player* player = NULL;
     int choice = -1;
 
+    /* Засекаем время до загрузки (чтобы не потерять секунды) */
+    time_t session_start = time(NULL);
+     
      /* ЛР7: Обработка аргументов командной строки */
      if (argc > 1) {
          player = player_create();
@@ -98,6 +101,7 @@ int main(int argc, char* argv[])
          }
          else {
              printf("Автозагрузка профиля из %s прошла успешно.\n", argv[1]);
+             session_start = time(NULL); /* Сбрасываем таймер после загрузки */
          }
      }
      
@@ -114,15 +118,9 @@ int main(int argc, char* argv[])
 
         /* Если введена буква, преобразуем её в нужный код меню */
         char c = toupper(input[0]);
-        if (c == 'S') {
-            choice = MENU_SAVE;
-        }
-        else if (c == 'L') {
-            choice = MENU_LOAD;
-        }
-        else if (c == 'P') {
-            choice = MENU_STATS;
-        }
+        if (c == 'S') choice = MENU_SAVE;
+        else if (c == 'L') choice = MENU_LOAD;
+        else if (c == 'P') choice = MENU_STATS;
         else {
             /* Иначе пытаемся преобразовать в число */
             if (sscanf(input, "%d", &choice) != 1) {
@@ -145,6 +143,7 @@ int main(int argc, char* argv[])
                 player_destroy(&player);
             }
             player = player_create();
+            session_start = time(NULL); /* Сброс таймера для нового персонажа */
             break;
 
         case MENU_SHOW_CARD:
@@ -196,13 +195,24 @@ int main(int argc, char* argv[])
             break;
 
         case MENU_SAVE:
-            if (require_player(player)) save_player(player, SAVE_FILE);
-            break;
-
+             if (require_player(player)) {
+                 /* Сохраняем время сессии в файл */
+                 double current_session_time = difftime(time(NULL), session_start);
+                 player->stats.total_play_time += current_session_time;
+               
+                 save_player(player, SAVE_FILE);
+               
+                 /* Откатываем назад, чтобы не засчитать дважды, и сбрасываем таймер */
+                 player->stats.total_play_time -= current_session_time;
+                 session_start = time(NULL);
+             }
+             break;
+             
         case MENU_LOAD:
             if (!player) player = player_create();
             if (load_player(player, SAVE_FILE)) {
                 /* успешно */
+                session_start = time(NULL); /* Сбрасываем таймер после загрузки */
             }
             else {
                 player_destroy(&player);
@@ -210,7 +220,8 @@ int main(int argc, char* argv[])
             break;
 
         case MENU_STATS:
-            if (require_player(player)) print_stats(player);
+            /* Передаем session_start в функцию, чтобы она посчитала актуальное время */
+            if (require_player(player)) print_stats(player, session_start);
             break;
 
         default:
@@ -219,12 +230,13 @@ int main(int argc, char* argv[])
         }
     }
 
+    /* При выходе сохраняем накопленное время в структуру */
     if (player) {
-        print_stats(player);
+        double current_session_time = difftime(time(NULL), session_start);
+        player->stats.total_play_time += current_session_time;
+
+        print_stats(player, 0); /* Таймер уже учтен, передаем 0 */
         player_destroy(&player);
     }
     return 0;
 }
-
-
-        
