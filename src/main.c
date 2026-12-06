@@ -40,16 +40,15 @@ static void print_menu(const Player* p, int day, int hour)
     printf("[%d] Проверить рецепты крафта\n", MENU_CRAFT);
     printf("[%d] Отправиться в приключение\n", MENU_ADVENTURE);
     printf("--------------------------\n");
-
     /* Меняем цифры на буквы для этих трех пунктов */
     printf("[S]  Сохранить персонажа\n");
     printf("[L]  Загрузить персонажа\n");
     printf("[P]  Показать статистику\n");
-
     printf("[%d]  Выход\n", MENU_EXIT);
     printf("Выберите пункт: ");
 }
 
+/* Функция вывода статистики */
 static void print_stats(const Player* p)
 {
     if (!p) { printf("Нет персонажа.\n"); return; }
@@ -61,7 +60,15 @@ static void print_stats(const Player* p)
     printf("Макс. нанесенный урон:  %d\n", p->stats.max_damage_dealt);
     printf("Макс. полученный урон:  %d\n", p->stats.max_damage_taken);
     printf("Рекорд скорости этажа:  %.2f сек\n", p->stats.min_floor_time);
-    printf("Всего в игре:           %.2f сек\n", p->stats.total_play_time);
+     
+    /* Считаем время прямо сейчас (сохраненное время + текущая сессия) */
+    double current_session_time = difftime(time(NULL), session_start);
+    double total_time = p->stats.total_play_time + current_session_time;
+     
+    int total_mins = (int)(total_time / 60);
+    int total_secs = (int)total_time % 60;
+    printf("Всего в игре:           %d мин. %d сек. (всего %.0f сек)\n",
+        total_mins, total_secs, total_time);
     printf("--------------------------\n");
 }
 
