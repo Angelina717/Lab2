@@ -228,7 +228,10 @@ static int interact_resource(EntityArray* arr, Entity* e, Player* p,
     if (e->hp > 0) return 1;
 
     e->is_alive = 0;
-    if (e->type == ENT_TREE || e->type == ENT_ROCK) arr->trees_destroyed++;
+    if (e->type == ENT_TREE || e->type == ENT_ROCK) {
+        arr->trees_destroyed++;
+        p->stats.resources_gathered++;
+    }
 
     int slot = -1;
     for (int i = 0; i < INVENTORY_SIZE; i++)
@@ -251,6 +254,7 @@ static int interact_heal(EntityArray* arr, Entity* e, Player* p,
     char* last_event, size_t ev_size)
 {
     (void)arr;
+    p->stats.resources_gathered++;
     int hp_before = p->hp, st_before = p->stamina;
     p->hp = clamp_int(p->hp + HEAL_HP_RESTORE, 0, p->max_hp);
     p->stamina = clamp_int(p->stamina + HEAL_STAMINA_RESTORE, 0, p->max_stamina);
@@ -276,6 +280,7 @@ int entity_fight(EntityArray* arr, Entity* mon, Player* p,
     if (!player_was_stunned) {
         int hero_dmg = calc_damage(p->attack, mon->defense);
         mon->hp -= hero_dmg;
+        p->stats.max_damage_dealt = hero_dmg;
         if (mon->hp < 0) mon->hp = 0;
 
         snprintf(last_event, ev_size, "Вы бьёте монстра на %d урона! (У монстра осталось %d HP).", hero_dmg, mon->hp);
@@ -288,6 +293,7 @@ int entity_fight(EntityArray* arr, Entity* mon, Player* p,
     if (mon->hp <= 0) {
         mon->is_alive = 0;
         arr->monsters_killed++;
+        p->stats.monsters_killed++;
         p->gold += mon->gold_reward;
 
         int slot = -1;
@@ -327,6 +333,7 @@ int entity_fight(EntityArray* arr, Entity* mon, Player* p,
         if (mon->hp <= 0) {
             mon->is_alive = 0;
             arr->monsters_killed++;
+            p->stats.monsters_killed++;
             p->gold += mon->gold_reward;
             strncat(last_event, " Монстр истёк кровью и погиб!", ev_size - strlen(last_event) - 1);
             return 1;
@@ -337,6 +344,7 @@ int entity_fight(EntityArray* arr, Entity* mon, Player* p,
     if (mon->hp > 0) {
         int mon_dmg = calc_damage(mon->attack, p->defense);
         p->hp -= mon_dmg;
+        p->stats.max_damage_taken = mon_dmg;
         if (p->hp < 0) p->hp = 0;
 
         char tail[128];
