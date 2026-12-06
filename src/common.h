@@ -158,10 +158,3 @@ typedef struct Map {
 } Map;
 
 #endif /* COMMON_H */
-
-
-
-    int    floor_num;
-} Map;
-
-#endif /* COMMON_H */
