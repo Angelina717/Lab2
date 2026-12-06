@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* ВНУТРЕННИЙ МОДУЛЬ КАРТЫ. Все функции static — снаружи не видны.* /
 
@@ -216,6 +217,8 @@ void adventure_mode(Player* p, int* day, int* hour)
     EntityArray* ea = entities_generate(m, hx, hy, m->floor_num, &placed);
     if (!ea) { map_destroy(&m); return; }
 
+     time_t floor_start_time = time(NULL);
+
     char last_event[MAX_LINE_LEN] = "Вы вошли в подземелье.";
     int  running = 1;
     const char* end_reason = "выход по Q";
@@ -274,6 +277,7 @@ void adventure_mode(Player* p, int* day, int* hour)
         /* Обычный шаг */
         hx = nx; hy = ny;
         p->x = hx; p->y = hy;
+        p->stats.total_steps++;
 
         int used = 1;
         player_apply_status_step(p, &used);
@@ -313,8 +317,17 @@ void adventure_mode(Player* p, int* day, int* hour)
         if (*hour >= 24) { *hour = 0; *day += 1; }
 
         int new_floor = m->floor_num + 1;
+        if (new_floor > p->stats.max_floor_reached) {
+            p->stats.max_floor_reached = new_floor;
+        }
         p->gold += FLOOR_GOLD_BASE * new_floor;
 
+        time_t floor_end_time = time(NULL);
+        double elapsed = difftime(floor_end_time, floor_start_time);
+        if (elapsed < p->stats.min_floor_time) {
+            p->stats.min_floor_time = elapsed;
+        }
+        
         if (*hour == 2) {
             printf(">>> 02:00 ночи — герой засыпает на ходу! <<<\n");
             end_reason = "сон в 02:00";
@@ -337,9 +350,16 @@ void adventure_mode(Player* p, int* day, int* hour)
         ea = entities_generate(m, hx, hy, new_floor, &new_placed);
         if (!ea) { map_destroy(&m); break; }
         snprintf(last_event, sizeof(last_event), "Вы на этаже %d. Сущностей: %d.", new_floor, new_placed);
+       
+        floor_start_time = time(NULL);
     }
 } 
     
+    time_t floor_end_time = time(NULL);
+    double elapsed = difftime(floor_end_time, floor_start_time);
+    if (elapsed < p->stats.min_floor_time) {
+        p->stats.min_floor_time = elapsed;
+    }    
      /*  Дневник похода */
     write_adventure_diary(p, *day, m ? m->floor_num : 0, ea, end_reason);
     
