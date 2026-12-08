@@ -195,7 +195,6 @@ static void monster_hits_player(Player* p, Entity* mon, char* msg, size_t sz) {
     }
 }
 
-
 /* Герой накладывает эффекты на монстра (только кровотечение) */
 static int player_hits_monster(Player* p, char* msg, size_t sz) {
     if (rand() % 100 < BLEED_CHANCE) {
@@ -284,104 +283,58 @@ static int interact_heal(EntityArray* arr, Entity* e, Player* p,
 }
 
 /*  Пошаговый бой  */
-int entity_fight(EntityArray* arr, Entity* mon, Player* p,
-    char* last_event, size_t ev_size)
-{
+int entity_fight(EntityArray* arr, Entity* mon, Player* p, char* ev, size_t ev_sz) {
     if (!mon || !mon->is_alive) return 1;
 
-    /* Сбрасываем флаг оглушения (оно действует 1 такт) */
-    int player_was_stunned = p->stunned;
-    p->stunned = 0;
-
-    /*  УДАР ГЕРОЯ */
-    if (!player_was_stunned) {
-        int hero_dmg = calc_damage(p->attack, mon->defense);
-        mon->hp -= hero_dmg;
-        p->stats.max_damage_dealt = hero_dmg;
-        if (mon->hp < 0) mon->hp = 0;
-
-        snprintf(last_event, ev_size, "Вы бьёте монстра на %d урона! (У монстра осталось %d HP).", hero_dmg, mon->hp);
+    /* 1. Ход героя */
+    if (p->stunned) {
+        p->stunned = 0;
+        snprintf(ev, ev_sz, "Вы оглушены, ход пропущен!");
     }
     else {
-        snprintf(last_event, ev_size, "Вы оглушены и пропускаете удар!");
+        int dmg = calc_damage(p->attack, mon->defense);
+        mon->hp = (mon->hp > dmg) ? mon->hp - dmg : 0;
+        if (dmg > p->stats.max_damage_dealt) p->stats.max_damage_dealt = dmg;
+
+        snprintf(ev, ev_sz, "Вы бьёте на %d урона (у монстра %d HP).", dmg, mon->hp);
+
+        /* Проверка эффектов героя (кровотечение) */
+        char eff[32] = { 0 };
+        if (player_hits_monster(p, eff, sizeof(eff))) {
+            int bleed = p->attack * BLEED_PERCENT / 100;
+            if (bleed < 1) bleed = 1;
+
+            mon->hp = (mon->hp > bleed) ? mon->hp - bleed : 0;
+            strncat(ev, eff, ev_sz - strlen(ev) - 1);
+        }
     }
 
-    /* Проверяем, не умер ли монстр от удара */
+    /* 2. Монстр мертв */
     if (mon->hp <= 0) {
-        mon->is_alive = 0;
-        arr->monsters_killed++;
-        p->stats.monsters_killed++;
-        p->gold += mon->gold_reward;
-
-        int slot = -1;
-        for (int i = 0; i < INVENTORY_SIZE; i++)
-            if (p->inventory[i] == ITEM_EMPTY) { slot = i; break; }
-
-        int drop_ok = (rand() % 100 < MONSTER_DROP_CHANCE) && slot >= 0;
-        if (drop_ok) {
-            p->inventory[slot] = mon->drop_item_id;
-            char tail[128];
-            snprintf(tail, sizeof(tail), " Монстр повержен! +%d золота, трофей: %s.", mon->gold_reward, get_item_name(mon->drop_item_id));
-            strncat(last_event, tail, ev_size - strlen(last_event) - 1);
-        }
-        else {
-            char tail[128];
-            snprintf(tail, sizeof(tail), " Монстр повержен! +%d золота.", mon->gold_reward);
-            strncat(last_event, tail, ev_size - strlen(last_event) - 1);
-        }
-        return 1; /* Бой окончен победой */
+        strncat(ev, " Монстр повержен!", ev_sz - strlen(ev) - 1);
+        kill_monster(arr, mon, p, ev);
+        return 1;
     }
 
-    /*  ЭФФЕКТЫ ОТ ГЕРОЯ (кровотечение)  */
-    char effect_msg[MAX_LINE_LEN] = { 0 };
-    try_apply_effects(p, mon, 0, BLEED_CHANCE, p->attack, 0, effect_msg, sizeof(effect_msg));
-    if (strlen(effect_msg) > 0) {
-        strncat(last_event, effect_msg, ev_size - strlen(last_event) - 1);
+    /* 3. Ответ монстра */
+    int m_dmg = calc_damage(mon->attack, p->defense);
+    p->hp = (p->hp > m_dmg) ? p->hp - m_dmg : 0;
+    if (m_dmg > p->stats.max_damage_taken) p->stats.max_damage_taken = m_dmg;
 
-        /* Кровотечение монстра наносит доп. урон */
-        int bleed = p->attack * BLEED_PERCENT / 100;
-        if (bleed < 1) bleed = 1;
-        mon->hp -= bleed;
-        if (mon->hp < 0) mon->hp = 0;
-        char b_msg[64];
-        snprintf(b_msg, sizeof(b_msg), " (Кровотечение: -%d HP).", bleed);
-        strncat(last_event, b_msg, ev_size - strlen(last_event) - 1);
+    char tail[64], eff[64] = { 0 };
+    snprintf(tail, sizeof(tail), " Монстр бьёт: %d.", m_dmg);
+    strncat(ev, tail, ev_sz - strlen(ev) - 1);
 
-        if (mon->hp <= 0) {
-            mon->is_alive = 0;
-            arr->monsters_killed++;
-            p->stats.monsters_killed++;
-            p->gold += mon->gold_reward;
-            strncat(last_event, " Монстр истёк кровью и погиб!", ev_size - strlen(last_event) - 1);
-            return 1;
-        }
-    }
+    monster_hits_player(p, mon, eff, sizeof(eff));
+    strncat(ev, eff, ev_sz - strlen(ev) - 1);
 
-    /*  ОТВЕТНЫЙ УДАР МОНСТРА*/
-    if (mon->hp > 0) {
-        int mon_dmg = calc_damage(mon->attack, p->defense);
-        p->hp -= mon_dmg;
-        p->stats.max_damage_taken = mon_dmg;
-        if (p->hp < 0) p->hp = 0;
-
-        char tail[128];
-        snprintf(tail, sizeof(tail), " Монстр бьёт в ответ: %d урона.", mon_dmg);
-        strncat(last_event, tail, ev_size - strlen(last_event) - 1);
-
-        char mon_eff[MAX_LINE_LEN] = { 0 };
-        try_apply_effects(p, mon, mon->stun_chance, mon->bleed_chance, mon->attack, 1, mon_eff, sizeof(mon_eff));
-        if (strlen(mon_eff) > 0) {
-            strncat(last_event, mon_eff, ev_size - strlen(last_event) - 1);
-        }
-    }
-
+    /* 4. Игрок мертв */
     if (p->hp <= 0) {
-        snprintf(last_event, ev_size, "Вы погибли в бою!");
+        strncat(ev, " Вы погибли!", ev_sz - strlen(ev) - 1);
         return 0;
-    } return 0; /* Герой погиб */
+    }
     return 1;
 }
-
 /*  Основное взаимодействие  */
 int entity_interact(EntityArray* arr, Player* p, const Map* m,
     int target_x, int target_y,
