@@ -177,36 +177,53 @@ static int calc_damage(int atk, int def)
     return dmg < MIN_DAMAGE ? MIN_DAMAGE : dmg;
 }
 
-/* Попытка наложить оглушение/кровотечение на цель.
-   atk — атакующий (нужен для силы кровотечения),
-   stun_ch — шанс оглушения, bleed_ch — шанс кровотечения. */
-static void try_apply_effects(Player* p, Entity* mon,
-    int stun_ch, int bleed_ch,
-    int attacker_atk, int target_is_player,
-    char* msg, size_t msg_size)
-{
-    if (stun_ch > 0 && rand() % 100 < stun_ch) {
-        if (target_is_player) {
-            p->stunned = 1;
-            strncat(msg, " Вы оглушены!", msg_size - strlen(msg) - 1);
-        }
-        else if (mon) {
-            /* на монстре оглушение обрабатывается в бою — просто помечаем */
-            strncat(msg, " Монстр оглушён!", msg_size - strlen(msg) - 1);
-        }
+/* Монстр накладывает эффекты на игрока */
+static void monster_hits_player(Player* p, Entity* mon, char* msg, size_t sz) {
+    if (mon->stun_chance > 0 && rand() % 100 < mon->stun_chance) {
+        p->stunned = 1;
+        strncat(msg, " Оглушение!", sz - strlen(msg) - 1);
     }
-    if (bleed_ch > 0 && rand() % 100 < bleed_ch) {
-        if (target_is_player) {
-            p->buff.type = STATUS_BLEEDING;
-            p->buff.turns = BLEED_DURATION;
-            p->buff.power = attacker_atk * BLEED_PERCENT / 100;
-            if (p->buff.power < 1) p->buff.power = 1;
-            strncat(msg, " Кровотечение!", msg_size - strlen(msg) - 1);
-        }
-        else if (mon) {
-            /* на монстра кровотечение — просто доп. урон в бою */
-            strncat(msg, " Монстр истекает кровью!", msg_size - strlen(msg) - 1);
-        }
+    if (mon->bleed_chance > 0 && rand() % 100 < mon->bleed_chance) {
+        p->buff.type = STATUS_BLEEDING;
+        p->buff.turns = BLEED_DURATION;
+
+        /* Безопасный расчет силы кровотечения (минимум 1) */
+        p->buff.power = mon->attack * BLEED_PERCENT / 100;
+        if (p->buff.power < 1) p->buff.power = 1;
+
+        strncat(msg, " Кровотечение!", sz - strlen(msg) - 1);
+    }
+}
+
+
+/* Герой накладывает эффекты на монстра (только кровотечение) */
+static int player_hits_monster(Player* p, char* msg, size_t sz) {
+    if (rand() % 100 < BLEED_CHANCE) {
+        strncat(msg, " Кровотечение!", sz - strlen(msg) - 1);
+        return 1; /* Сработало */
+    }
+    return 0; /* Не сработало */
+}
+
+static void kill_monster(EntityArray* arr, Entity* mon, Player* p, char* ev) {
+    mon->is_alive = 0;
+    arr->monsters_killed++;
+    p->stats.monsters_killed++;
+    p->gold += mon->gold_reward;
+
+    int slot = 0;
+    while (slot < INVENTORY_SIZE && p->inventory[slot] != ITEM_EMPTY) slot++;
+
+    if (slot < INVENTORY_SIZE && rand() % 100 < MONSTER_DROP_CHANCE) {
+        p->inventory[slot] = mon->drop_item_id;
+        char tmp[64];
+        sprintf(tmp, " +%d золота, лут: %s.", mon->gold_reward, get_item_name(mon->drop_item_id));
+        strncat(ev, tmp, 255 - strlen(ev));
+    }
+    else {
+        char tmp[64];
+        sprintf(tmp, " +%d золота.", mon->gold_reward);
+        strncat(ev, tmp, 255 - strlen(ev));
     }
 }
 
